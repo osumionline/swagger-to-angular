@@ -8,7 +8,11 @@ import generate from '../src/generator.js';
 program
   .option('-u, --url <url>', 'URL de un Swagger JSON')
   .option('-f, --file <path>', 'Ruta a un archivo JSON Swagger local')
-  .requiredOption('-d, --dest <directorio>', 'Directorio de salida');
+  .requiredOption('-d, --dest <directorio>', 'Directorio de salida')
+  .option(
+    '--preserve-http-errors',
+    'Preserva los errores HTTP originales sin transformarlos en Error',
+  );
 
 program.parse(process.argv);
 
@@ -75,7 +79,9 @@ async function main(): Promise<void> {
       );
     }
 
-    generate(swaggerData, dest);
+    generate(swaggerData, dest, {
+      preserveHttpErrors: options.preserveHttpErrors === true,
+    });
   } catch (err: unknown) {
     console.error(
       '❌ Error durante la generación:',

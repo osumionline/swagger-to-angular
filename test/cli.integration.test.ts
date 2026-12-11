@@ -65,11 +65,12 @@ async function runCli(
       { cwd, encoding: 'utf-8' },
       (error, stdout, stderr): void => {
         if (error) {
-          const executionError: CliExecutionError = error;
+          const executionError: CliExecutionError = new Error(error.message, {
+            cause: error,
+          });
 
-          executionError.stdout = typeof stdout === 'string' ? stdout : '';
-
-          executionError.stderr = typeof stderr === 'string' ? stderr : '';
+          executionError.stdout = stdout;
+          executionError.stderr = stderr;
 
           reject(executionError);
           return;
@@ -332,5 +333,29 @@ describe('CLI integration', (): void => {
     } finally {
       await close();
     }
+  });
+
+  it('supports --preserve-http-errors from the CLI', async (): Promise<void> => {
+    const cwd: string = process.cwd();
+    const out: string = tmpDir();
+
+    const fixture: string = path.join(cwd, 'test', 'fixtures', 'minimal.json');
+
+    const result: CliResult = await runCli(
+      ['-f', fixture, '-d', out, '--preserve-http-errors'],
+      cwd,
+    );
+
+    expect(result.stdout).toContain('Archivo generado correctamente');
+
+    const filePath: string = path.join(out, 'api', 'api.service.ts');
+
+    expect(fs.existsSync(filePath)).toBe(true);
+
+    const content: string = fs.readFileSync(filePath, 'utf-8');
+
+    expect(content).toContain('export class ApiService');
+    expect(content).not.toContain('catchError');
+    expect(content).not.toContain('private handleError(');
   });
 });

@@ -14,6 +14,7 @@ import resolveRequestBodyReference from './request-body-reference-resolver.js';
 import getResponseInfo from './response-info.js';
 import { mapSwaggerSchemaToTs } from './schema-mapper.js';
 import type {
+  GeneratorOptions,
   SwaggerOperation,
   SwaggerParameter,
   SwaggerParameterOrReference,
@@ -111,6 +112,7 @@ function formatHttpParameterKey(name: string): string {
  * @param pathItemDefinitions Reusable Path Items from components.pathItems.
  * @param responseDefinitions Reusable responses from components.responses.
  * @param requestBodyDefinitions Reusable request bodies from components.requestBodies.
+ * @param options Optional generator behavior settings.
  * @returns TypeScript source code for the generated service methods.
  */
 export default function generateMethods(
@@ -121,9 +123,14 @@ export default function generateMethods(
   pathItemDefinitions: Record<string, SwaggerPathItem> = {},
   responseDefinitions: Record<string, SwaggerResponseOrReference> = {},
   requestBodyDefinitions: Record<string, SwaggerRequestBodyOrReference> = {},
+  options: GeneratorOptions = {},
 ): string {
   const methods: string[] = [];
   const usedMethodNames: Set<string> = new Set<string>();
+  const errorHandling: string =
+    options.preserveHttpErrors === true
+      ? ''
+      : '\n      .pipe(catchError(this.handleError))';
 
   for (const [rawPath, declaredPathItem] of Object.entries(paths)) {
     const pathItem: SwaggerPathItem = resolvePathItem(
@@ -520,8 +527,7 @@ export default function generateMethods(
 ${cookieDocumentation}   */
   ${methodName}(${argsList.join(', ')}): Observable<${returnType}> {
 ${querySegmentsPrelude}${paramsPrelude}${headersPrelude}${requestUrlPrelude}${optionsDecl}    return this.http
-      ${httpCall}
-      .pipe(catchError(this.handleError));
+      ${httpCall}${errorHandling};
   }`;
 
       methods.push(method);

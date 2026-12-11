@@ -198,3 +198,12 @@ export interface ServiceInfo {
   basePathName: string;
   serverUrl: string;
 }
+
+/**
+ * Optional settings that control generated service behavior.
+ *
+ * When omitted, the generator preserves its legacy output.
+ */
+export interface GeneratorOptions {
+  preserveHttpErrors?: boolean;
+}

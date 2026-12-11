@@ -4,7 +4,11 @@ import generateInterfaces from './generator/interfaces.js';
 import generateMethods from './generator/methods.js';
 import extractServiceName from './generator/service-info.js';
 import buildFullFile from './generator/template.js';
-import type { ServiceInfo, SwaggerDoc } from './generator/types.js';
+import type {
+  GeneratorOptions,
+  ServiceInfo,
+  SwaggerDoc,
+} from './generator/types.js';
 
 /**
  * Generates an Angular service from an OpenAPI document.
@@ -13,11 +17,14 @@ import type { ServiceInfo, SwaggerDoc } from './generator/types.js';
  *
  * @param swagger Parsed Swagger/OpenAPI document.
  * @param relativeOutputPath Output directory relative to the current working directory.
+ * @param options Optional generator behavior settings.
  * @returns Nothing. The generated service is written to disk.
  */
+
 export default function generate(
   swagger: SwaggerDoc,
   relativeOutputPath: string,
+  options: GeneratorOptions = {},
 ): void {
   const serviceInfo: ServiceInfo = extractServiceName(swagger);
 
@@ -33,9 +40,15 @@ export default function generate(
     swagger.components?.pathItems ?? {},
     swagger.components?.responses ?? {},
     swagger.components?.requestBodies ?? {},
+    options,
   );
 
-  const fullContent: string = buildFullFile(serviceInfo, interfaces, methods);
+  const fullContent: string = buildFullFile(
+    serviceInfo,
+    interfaces,
+    methods,
+    options,
+  );
 
   const basePath: string = path.resolve(process.cwd(), relativeOutputPath);
 

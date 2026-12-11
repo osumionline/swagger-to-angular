@@ -1,37 +1,38 @@
-import type { ServiceInfo } from './types.js';
+import type { GeneratorOptions, ServiceInfo } from './types.js';
 
 /**
  * Builds the complete Angular service source file.
- * Combines imports, interfaces, service metadata,
- * generated HTTP methods and the error handler.
+ *
+ * By default, preserves the existing generic HTTP error
+ * transformation. When preserveHttpErrors is enabled,
+ * generated methods propagate the original errors and
+ * the unused error handler and imports are omitted.
  *
  * @param serviceInfo Metadata identifying the generated service.
- * @param interfaces Generated TypeScript interface declarations.
+ * @param interfaces Generated TypeScript declarations.
  * @param methods Generated Angular HTTP method declarations.
+ * @param options Optional generator behavior settings.
  * @returns Complete Angular service source code.
  */
 export default function buildFullFile(
   serviceInfo: ServiceInfo,
   interfaces: string,
   methods: string,
+  options: GeneratorOptions = {},
 ): string {
-  return `import {
-  HttpClient,
-  HttpErrorResponse,
-  HttpParams,
-} from '@angular/common/http';
-import { Service, inject } from '@angular/core';
-import { environment } from 'src/environments/environment';
-import { catchError, Observable, throwError } from 'rxjs';
+  const preserveHttpErrors: boolean = options.preserveHttpErrors === true;
 
-${interfaces}
+  const httpErrorImport: string = preserveHttpErrors
+    ? ''
+    : '  HttpErrorResponse,\n';
 
-@Service()
-export class ${serviceInfo.className} {
-  http: HttpClient = inject(HttpClient);
-  ${serviceInfo.basePathName}: string = environment.${serviceInfo.basePathName} || '${serviceInfo.serverUrl}';
+  const rxjsImports: string = preserveHttpErrors
+    ? 'Observable'
+    : 'catchError, Observable, throwError';
 
-${methods}
+  const errorHandler: string = preserveHttpErrors
+    ? ''
+    : `
 
   /**
    * Generic HTTP error handler.
@@ -49,6 +50,23 @@ ${methods}
     }
 
     return throwError((): Error => new Error(errorMessage));
-  }
+  }`;
+
+  return `import {
+  HttpClient,
+${httpErrorImport}  HttpParams,
+} from '@angular/common/http';
+import { Service, inject } from '@angular/core';
+import { environment } from 'src/environments/environment';
+import { ${rxjsImports} } from 'rxjs';
+
+${interfaces}
+
+@Service()
+export class ${serviceInfo.className} {
+  http: HttpClient = inject(HttpClient);
+  ${serviceInfo.basePathName}: string = environment.${serviceInfo.basePathName} || '${serviceInfo.serverUrl}';
+
+${methods}${errorHandler}
 }`;
 }
