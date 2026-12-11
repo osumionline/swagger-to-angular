@@ -1,0 +1,182 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Multiple Success Responses Audit",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://example.com/api"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "SharedResult": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        }
+      },
+      "CreatedResult": {
+        "type": "object",
+        "required": ["createdId"],
+        "properties": {
+          "createdId": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "responses": {
+      "SharedResponse": {
+        "description": "Shared response schema",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/SharedResult"
+            }
+          }
+        }
+      },
+      "BooleanResponse": {
+        "description": "Boolean response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/same": {
+      "post": {
+        "operationId": "sameSuccessSchema",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/SharedResponse"
+          },
+          "200": {
+            "$ref": "#/components/responses/SharedResponse"
+          }
+        }
+      }
+    },
+    "/different": {
+      "post": {
+        "operationId": "differentSuccessSchemas",
+        "responses": {
+          "201": {
+            "description": "Resource created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "$ref": "#/components/responses/SharedResponse"
+          }
+        }
+      }
+    },
+    "/optional-content": {
+      "get": {
+        "operationId": "maybeEmpty",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SharedResponse"
+          },
+          "204": {
+            "description": "No content"
+          }
+        }
+      }
+    },
+    "/accepted": {
+      "post": {
+        "operationId": "acceptedJob",
+        "responses": {
+          "202": {
+            "description": "Processing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/no-content": {
+      "delete": {
+        "operationId": "removeItem",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          }
+        }
+      }
+    },
+    "/wildcard": {
+      "get": {
+        "operationId": "wildcardSuccess",
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/BooleanResponse"
+          }
+        }
+      }
+    },
+    "/wildcard-and-explicit": {
+      "get": {
+        "operationId": "explicitOverWildcard",
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/BooleanResponse"
+          },
+          "200": {
+            "$ref": "#/components/responses/SharedResponse"
+          }
+        }
+      }
+    },
+    "/mixed": {
+      "get": {
+        "operationId": "mixedSuccessRepresentations",
+        "responses": {
+          "200": {
+            "description": "Text result",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "PDF document",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
