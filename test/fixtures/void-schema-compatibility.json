@@ -1,0 +1,253 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Schema Compatibility Audit",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://example.com/schemaaudit"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "DetectedNode": {
+        "type": "object",
+        "required": ["knowledgeLevel", "nodeId"],
+        "properties": {
+          "knowledgeLevel": {
+            "type": "string",
+            "enum": ["detected"]
+          },
+          "nodeId": {
+            "type": "string"
+          }
+        }
+      },
+      "ChartedNode": {
+        "type": "object",
+        "required": ["knowledgeLevel", "nodeId", "name"],
+        "properties": {
+          "knowledgeLevel": {
+            "type": "string",
+            "enum": ["charted"]
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "KnownNode": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DetectedNode"
+          },
+          {
+            "$ref": "#/components/schemas/ChartedNode"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "knowledgeLevel",
+          "mapping": {
+            "detected": "#/components/schemas/DetectedNode",
+            "charted": "#/components/schemas/ChartedNode"
+          }
+        }
+      },
+      "KnownNodeArray": {
+        "type": "array",
+        "items": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/DetectedNode"
+            },
+            {
+              "$ref": "#/components/schemas/ChartedNode"
+            }
+          ]
+        }
+      },
+      "BaseNode": {
+        "type": "object",
+        "required": ["nodeId"],
+        "properties": {
+          "nodeId": {
+            "type": "string"
+          }
+        }
+      },
+      "EnrichedNode": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BaseNode"
+          },
+          {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "TaggedKnownNode": {
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DetectedNode"
+              },
+              {
+                "$ref": "#/components/schemas/ChartedNode"
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+              "source": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "NullableStatus": {
+        "type": "string",
+        "nullable": true,
+        "enum": ["active", "inactive", null]
+      },
+      "Optionality": {
+        "type": "object",
+        "required": ["requiredText", "requiredNullable"],
+        "properties": {
+          "requiredText": {
+            "type": "string"
+          },
+          "requiredNullable": {
+            "type": "string",
+            "nullable": true
+          },
+          "optionalText": {
+            "type": "string"
+          },
+          "optionalNullable": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CreateNodeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "credits"],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "credits": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NullableStatus"
+          }
+        }
+      },
+      "NullableReferenceOrText": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/KnownNode"
+          },
+          {
+            "type": "string",
+            "nullable": true
+          }
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/nodes": {
+      "get": {
+        "operationId": "listKnownNodes",
+        "responses": {
+          "200": {
+            "description": "Known nodes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnownNodeArray"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createNode",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created node",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnownNode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/nodes/enriched": {
+      "get": {
+        "operationId": "getEnrichedNode",
+        "responses": {
+          "200": {
+            "description": "Enriched node",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichedNode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/nodes/fields": {
+      "get": {
+        "operationId": "getOptionality",
+        "responses": {
+          "200": {
+            "description": "Optional and nullable fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Optionality"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
