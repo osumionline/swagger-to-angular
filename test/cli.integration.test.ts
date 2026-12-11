@@ -432,4 +432,44 @@ describe('CLI integration', (): void => {
 
     expect(fs.readdirSync(out)).toEqual([]);
   });
+
+  it('supports --angular21 with other CLI options', async (): Promise<void> => {
+    const cwd: string = process.cwd();
+    const out: string = tmpDir();
+
+    const fixture: string = path.join(cwd, 'test', 'fixtures', 'minimal.json');
+
+    const result: CliResult = await runCli(
+      [
+        '-f',
+        fixture,
+        '-d',
+        out,
+        '--angular21',
+        '--name',
+        'legacy-api',
+        '--preserve-http-errors',
+      ],
+      cwd,
+    );
+
+    expect(result.stdout).toContain('Archivo generado correctamente');
+
+    const filePath: string = path.join(
+      out,
+      'legacy-api',
+      'legacy-api.service.ts',
+    );
+
+    expect(fs.existsSync(filePath)).toBe(true);
+
+    const content: string = fs.readFileSync(filePath, 'utf-8');
+
+    expect(content).toContain("@Injectable({ providedIn: 'root' })");
+
+    expect(content).toContain('export class LegacyApiService');
+
+    expect(content).not.toContain('@Service()');
+    expect(content).not.toContain('catchError');
+  });
 });

@@ -8,25 +8,30 @@
 
 Generador de servicios HTTP e interfaces TypeScript para Angular a partir de especificaciones **OpenAPI en formato JSON**.
 
-La herramienta analiza las operaciones, parámetros, esquemas y respuestas de una API y genera un servicio Angular que utiliza `HttpClient`, `Observable`, `inject()` y `@Service()`.
+La herramienta analiza las operaciones, parámetros, esquemas y respuestas de una API y genera servicios Angular con `HttpClient`, `Observable` e `inject()`.
+
+Por defecto, genera servicios para Angular 22 mediante `@Service()`. La opción `--angular21` permite generar servicios compatibles con Angular 21 mediante `@Injectable({ providedIn: 'root' })`.
 
 ## Compatibilidad
 
-| Versión del paquete | Versión de Angular    |
-| ------------------- | --------------------- |
-| 1.3.0 en adelante   | Angular 22 o superior |
-| Hasta 1.2.0         | Angular 20 o superior |
+| Versión del paquete | Compatibilidad                                       |
+| ------------------- | ---------------------------------------------------- |
+| 1.4.0               | Angular 22 por defecto; Angular 21 con `--angular21` |
+| 1.3.x               | Angular 22                                           |
+| Hasta 1.2.0         | Angular 20 o superior, según la versión              |
 
-**Requisitos de la versión 1.3.0:**
+**Requisitos de la versión 1.4.0:**
 
 - Node.js 24 o superior para ejecutar la CLI.
-- Un proyecto Angular 22 o superior para utilizar los servicios generados.
+- Un proyecto Angular 21 o Angular 22.
 - `HttpClient` configurado en la aplicación.
 - Un documento OpenAPI 3.x en formato JSON.
 
-La herramienta se desarrolla con TypeScript 6 y genera código TypeScript para Angular.
+La CLI se desarrolla con TypeScript 6. El código generado también se ha comprobado con TypeScript 5.9 y Angular 21.
 
-La versión 1.3.0 utiliza el decorador `@Service()` introducido en Angular 22 en lugar de `@Injectable()`.
+El entorno de ejecución del proyecto Angular debe respetar los requisitos de su versión. Angular 21 admite Node.js 24, mientras que Angular 22 admite también Node.js 26.
+
+La versión 1.4.0 mantiene `@Service()` como comportamiento predeterminado para conservar la compatibilidad con los servicios generados por la versión 1.3.0.
 
 ## Instalación
 
@@ -57,16 +62,21 @@ swagger-to-angular -f ./openapi.json -d src/app/services
 ## Uso de la CLI
 
 ```text
-swagger-to-angular [ -u <url> | -f <archivo> ] -d <directorio>
+swagger-to-angular [ -u <url> | -f <archivo> ] -d <directorio> [opciones]
 ```
 
-| Opción       | Descripción                                     |
-| ------------ | ----------------------------------------------- |
-| `-u, --url`  | URL de una especificación OpenAPI JSON          |
-| `-f, --file` | Ruta de un archivo OpenAPI JSON local           |
-| `-d, --dest` | Directorio de destino de los archivos generados |
+| Opción                    | Descripción                                  |
+| ------------------------- | -------------------------------------------- |
+| `-u, --url <url>`         | URL de una especificación OpenAPI JSON       |
+| `-f, --file <path>`       | Ruta de un archivo OpenAPI JSON local        |
+| `-d, --dest <directorio>` | Directorio de destino                        |
+| `--name <slug>`           | Nombre explícito del servicio                |
+| `--preserve-http-errors`  | Conserva los errores HTTP originales         |
+| `--angular21`             | Genera un servicio compatible con Angular 21 |
 
 Es obligatorio indicar `-d` y exactamente una de las opciones `-u` o `-f`.
+
+Todas las opciones adicionales son independientes y pueden combinarse.
 
 ### Generar desde un archivo
 
@@ -84,9 +94,92 @@ La CLI descarga y analiza el JSON antes de generar el servicio.
 
 Si la URL no responde correctamente, el JSON es inválido o se encuentra una característica no soportada, el proceso muestra un error.
 
+### Nombre explícito del servicio
+
+La opción `--name` permite definir el nombre del servicio sin depender de `servers[0].url`.
+
+```bash
+swagger-to-angular -f openapi.json -d src/app/services --name game-api
+```
+
+Se genera:
+
+```text
+src/app/services/game-api/game-api.service.ts
+```
+
+La clase se llamará `GameApiService` y utilizará la propiedad `environment.basePathGameApi`.
+
+El nombre debe utilizar letras ASCII minúsculas, dígitos y guiones simples. Debe comenzar por una letra.
+
+La opción no modifica la URL base obtenida del documento OpenAPI.
+
+Esto permite generar varios servicios distintos desde contratos que comparten un mismo servidor.
+
+### Preservación de errores HTTP
+
+Por defecto, el generador mantiene el comportamiento histórico: transforma los errores HTTP en instancias genéricas de `Error`.
+
+Para conservar el error original de Angular:
+
+```bash
+swagger-to-angular -f openapi.json -d src/app/services --preserve-http-errors
+```
+
+En este modo no se genera el manejador `handleError()` ni se aplica `catchError()` para transformar los errores.
+
+El consumidor puede recibir el `HttpErrorResponse` original, incluyendo su estado HTTP, cuerpo, cabeceras y URL cuando estén disponibles.
+
+Por ejemplo:
+
+```typescript
+this.api.createRecord(payload).subscribe({
+  next: (result) => {
+    console.log(result);
+  },
+  error: (error: HttpErrorResponse) => {
+    console.log(error.status);
+    console.log(error.error);
+  },
+});
+```
+
+Es responsabilidad de la aplicación tratar los errores según sus contratos. El generador no crea tipos especializados para las respuestas de error.
+
+La disponibilidad de cabeceras en peticiones entre orígenes también depende de la configuración CORS del servidor.
+
+### Compatibilidad con Angular 21
+
+Por defecto se genera el decorador `@Service()` de Angular 22.
+
+Para generar código compatible con Angular 21:
+
+```bash
+swagger-to-angular -f openapi.json -d src/app/services --angular21
+```
+
+En ese caso el servicio utiliza:
+
+```typescript
+import { Injectable, inject } from '@angular/core';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  http: HttpClient = inject(HttpClient);
+}
+```
+
+Esta opción puede combinarse con el nombre explícito y la preservación de errores:
+
+```bash
+swagger-to-angular -f openapi.json -d src/app/services --name game-api --preserve-http-errors --angular21
+```
+
+Sin `--angular21`, el comportamiento predeterminado sigue siendo Angular 22.
+
 ### Archivos generados
 
-El nombre del servicio se obtiene del último segmento no vacío de `servers[0].url`.
+Sin --name, el nombre del servicio se obtiene del último segmento no vacío de servers[0].url. Si se utiliza --name, el valor indicado tiene prioridad.
 
 Por ejemplo, para:
 
@@ -310,13 +403,15 @@ En SSR, `withCredentials` no reenvía automáticamente las cookies recibidas en 
 
 ### Gestión de errores
 
-Los servicios generados utilizan `catchError()` y un manejador común que transforma los errores HTTP en instancias de `Error`.
+Por defecto, los servicios generados utilizan `catchError()` y un manejador común que transforma los errores HTTP en instancias de `Error`.
 
-Esta gestión es genérica y no genera clases especializadas para cada respuesta de error declarada en OpenAPI.
+Con `--preserve-http-errors`, los errores se propagan sin esa transformación, conservando el `HttpErrorResponse` original cuando Angular lo proporciona.
+
+En ninguno de los dos modos se generan clases especializadas para las respuestas de error declaradas en OpenAPI.
 
 ## Limitaciones conocidas
 
-La versión 1.3.0 no pretende implementar la especificación OpenAPI completa.
+La versión 1.4.0 no pretende implementar la especificación OpenAPI completa.
 
 Entre las características no soportadas o no implementadas automáticamente se encuentran:
 
@@ -335,6 +430,12 @@ Entre las características no soportadas o no implementadas automáticamente se 
 Si se encuentra un cuerpo, una referencia o una combinación de serialización no soportada, el generador puede interrumpir la generación con un error descriptivo.
 
 La autenticación, cuando sea necesaria, puede gestionarse desde la aplicación Angular, por ejemplo mediante interceptores HTTP.
+
+Cuando una operación declara varios códigos HTTP de éxito, el generador utiliza el código `2xx` explícito más bajo para determinar el tipo de retorno. No genera automáticamente uniones de tipos entre respuestas de éxito diferentes.
+
+Los valores BIGINT y DECIMAL deben declararse como `string` cuando sea necesario conservar su precisión. Los formatos `date` y `date-time` también se representan como cadenas.
+
+Las extensiones OpenAPI y las definiciones de seguridad pueden estar presentes en el documento, pero no generan automáticamente lógica de autenticación.
 
 ## Desarrollo
 
@@ -401,7 +502,11 @@ Actualizar snapshots cuando un cambio intencionado modifique la salida del gener
 npm run test:update
 ```
 
-Las pruebas incluyen casos unitarios y de integración, fixtures OpenAPI y comprobaciones de compilación de servicios generados utilizando las declaraciones de tipos de Angular 22.
+Las pruebas incluyen casos unitarios y de integración, fixtures OpenAPI, pruebas de serialización HTTP y comprobaciones de compilación de los servicios generados con Angular 22 y TypeScript 6.
+
+Adicionalmente, se ha verificado la compatibilidad de los servicios generados mediante `--angular21` utilizando Angular 21 y TypeScript 5.9, así como su compatibilidad con las opciones `--name` y `--preserve-http-errors`.
+
+La comprobación cruzada entre Angular 21 y Angular 22 se realiza de forma independiente de la batería habitual de tests.
 
 ### Comprobar el paquete npm
 

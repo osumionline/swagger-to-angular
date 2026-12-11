@@ -17,6 +17,10 @@ program
   .option(
     '--name <slug>',
     'Nombre explícito del servicio generado (por ejemplo, game-api)',
+  )
+  .option(
+    '--angular21',
+    'Genera servicios compatibles con Angular 21 mediante @Injectable',
   );
 
 program.parse(process.argv);
@@ -86,6 +90,7 @@ async function main(): Promise<void> {
 
     const generatorOptions: GeneratorOptions = {
       preserveHttpErrors: options.preserveHttpErrors === true,
+      angular21: options.angular21 === true,
     };
 
     if (typeof options.name === 'string') {

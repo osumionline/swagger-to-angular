@@ -21,6 +21,12 @@ export default function buildFullFile(
   options: GeneratorOptions = {},
 ): string {
   const preserveHttpErrors: boolean = options.preserveHttpErrors === true;
+  const angularCoreDecorator: string =
+    options.angular21 === true ? 'Injectable' : 'Service';
+  const decoratorDeclaration: string =
+    options.angular21 === true
+      ? "@Injectable({ providedIn: 'root' })"
+      : '@Service()';
 
   const httpErrorImport: string = preserveHttpErrors
     ? ''
@@ -56,13 +62,13 @@ export default function buildFullFile(
   HttpClient,
 ${httpErrorImport}  HttpParams,
 } from '@angular/common/http';
-import { Service, inject } from '@angular/core';
+import { ${angularCoreDecorator}, inject } from '@angular/core';
 import { environment } from 'src/environments/environment';
 import { ${rxjsImports} } from 'rxjs';
 
 ${interfaces}
 
-@Service()
+${decoratorDeclaration}
 export class ${serviceInfo.className} {
   http: HttpClient = inject(HttpClient);
   ${serviceInfo.basePathName}: string = environment.${serviceInfo.basePathName} || '${serviceInfo.serverUrl}';
