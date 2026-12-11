@@ -26,7 +26,7 @@ export default function generate(
   relativeOutputPath: string,
   options: GeneratorOptions = {},
 ): void {
-  const serviceInfo: ServiceInfo = extractServiceName(swagger);
+  const serviceInfo: ServiceInfo = extractServiceName(swagger, options);
 
   const interfaces: string = generateInterfaces(
     swagger.components?.schemas ?? {},

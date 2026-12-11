@@ -358,4 +358,78 @@ describe('CLI integration', (): void => {
     expect(content).not.toContain('catchError');
     expect(content).not.toContain('private handleError(');
   });
+
+  it('supports --name with a local OpenAPI file', async (): Promise<void> => {
+    const cwd: string = process.cwd();
+    const out: string = tmpDir();
+
+    const fixture: string = path.join(cwd, 'test', 'fixtures', 'minimal.json');
+
+    const result: CliResult = await runCli(
+      ['-f', fixture, '-d', out, '--name', 'game-api'],
+      cwd,
+    );
+
+    expect(result.stdout).toContain('Archivo generado correctamente');
+
+    const filePath: string = path.join(out, 'game-api', 'game-api.service.ts');
+
+    expect(fs.existsSync(filePath)).toBe(true);
+
+    const content: string = fs.readFileSync(filePath, 'utf-8');
+
+    expect(content).toContain('export class GameApiService');
+    expect(content).toContain('environment.basePathGameApi');
+  });
+
+  it('supports --name and --preserve-http-errors together from a URL', async (): Promise<void> => {
+    const cwd: string = process.cwd();
+    const out: string = tmpDir();
+
+    const fixture: string = path.join(cwd, 'test', 'fixtures', 'minimal.json');
+
+    const fixtureBody: string = fs.readFileSync(fixture, 'utf-8');
+
+    const { url, close }: LocalServer = await startServer(200, fixtureBody);
+
+    try {
+      const result: CliResult = await runCli(
+        ['-u', url, '-d', out, '--name', 'admin-api', '--preserve-http-errors'],
+        cwd,
+      );
+
+      expect(result.stdout).toContain('Archivo generado correctamente');
+
+      const filePath: string = path.join(
+        out,
+        'admin-api',
+        'admin-api.service.ts',
+      );
+
+      expect(fs.existsSync(filePath)).toBe(true);
+
+      const content: string = fs.readFileSync(filePath, 'utf-8');
+
+      expect(content).toContain('export class AdminApiService');
+      expect(content).not.toContain('catchError');
+      expect(content).not.toContain('private handleError(');
+    } finally {
+      await close();
+    }
+  });
+
+  it('rejects an invalid --name without creating output', async (): Promise<void> => {
+    const cwd: string = process.cwd();
+    const out: string = tmpDir();
+
+    const fixture: string = path.join(cwd, 'test', 'fixtures', 'minimal.json');
+
+    await expectCliFailure(
+      ['-f', fixture, '-d', out, '--name', '../invalid'],
+      cwd,
+      'Invalid service name',
+    );
+
+    expect(fs.readdirSync(out)).toEqual([]);
+  });
 });

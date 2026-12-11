@@ -206,4 +206,5 @@ export interface ServiceInfo {
  */
 export interface GeneratorOptions {
   preserveHttpErrors?: boolean;
+  name?: string;
 }

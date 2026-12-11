@@ -4,6 +4,7 @@ import { program, type OptionValues } from 'commander';
 import fs from 'node:fs';
 import path from 'node:path';
 import generate from '../src/generator.js';
+import type { GeneratorOptions } from '../src/generator/types.js';
 
 program
   .option('-u, --url <url>', 'URL de un Swagger JSON')
@@ -12,6 +13,10 @@ program
   .option(
     '--preserve-http-errors',
     'Preserva los errores HTTP originales sin transformarlos en Error',
+  )
+  .option(
+    '--name <slug>',
+    'Nombre explícito del servicio generado (por ejemplo, game-api)',
   );
 
 program.parse(process.argv);
@@ -79,9 +84,15 @@ async function main(): Promise<void> {
       );
     }
 
-    generate(swaggerData, dest, {
+    const generatorOptions: GeneratorOptions = {
       preserveHttpErrors: options.preserveHttpErrors === true,
-    });
+    };
+
+    if (typeof options.name === 'string') {
+      generatorOptions.name = options.name;
+    }
+
+    generate(swaggerData, dest, generatorOptions);
   } catch (err: unknown) {
     console.error(
       '❌ Error durante la generación:',
