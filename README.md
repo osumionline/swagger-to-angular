@@ -17,10 +17,11 @@ Por defecto, genera servicios para Angular 22 mediante `@Service()`. La opción 
 | Versión del paquete | Compatibilidad                                       |
 | ------------------- | ---------------------------------------------------- |
 | 1.4.0               | Angular 22 por defecto; Angular 21 con `--angular21` |
+| 1.5.0 | Angular 22 por defecto; Angular 21 con `--angular21` |
 | 1.3.x               | Angular 22                                           |
 | Hasta 1.2.0         | Angular 20 o superior, según la versión              |
 
-**Requisitos de la versión 1.4.0:**
+**Requisitos de la versión 1.5.0:**
 
 - Node.js 24 o superior para ejecutar la CLI.
 - Un proyecto Angular 21 o Angular 22.
@@ -31,7 +32,7 @@ La CLI se desarrolla con TypeScript 6. El código generado también se ha compro
 
 El entorno de ejecución del proyecto Angular debe respetar los requisitos de su versión. Angular 21 admite Node.js 24, mientras que Angular 22 admite también Node.js 26.
 
-La versión 1.4.0 mantiene `@Service()` como comportamiento predeterminado para conservar la compatibilidad con los servicios generados por la versión 1.3.0.
+La versión 1.5.0 mantiene `@Service()` como comportamiento predeterminado para conservar la compatibilidad con los servicios generados por la versión 1.3.0.
 
 ## Instalación
 
@@ -345,6 +346,7 @@ Las representaciones admitidas son:
 | `text/plain`                              | `string`                  |
 | `application/octet-stream`                | `Blob`                    |
 
+| `multipart/form-data` | `FormData` generado desde campos compatibles |
 En las representaciones JSON que pueden contener cadenas, valores nulos o tipos indeterminados, el generador utiliza `JSON.stringify()` para producir un cuerpo JSON válido.
 
 Las peticiones binarias utilizan `Blob`; puede pasarse también un `File`, que hereda de `Blob`.
@@ -352,6 +354,31 @@ Las peticiones binarias utilizan `Blob`; puede pasarse también un `File`, que h
 Cuando un cuerpo declara varias representaciones, se elige una según el orden de prioridad implementado. El método generado no permite seleccionar dinámicamente otra representación.
 
 Los cuerpos de petición en operaciones `GET`, `HEAD` y `OPTIONS` se rechazan explícitamente.
+
+### Formularios multipart
+
+Desde la versión 1.5.0 se admiten cuerpos `multipart/form-data`
+descritos mediante esquemas de objeto con propiedades compatibles.
+
+El generador construye automáticamente un `FormData` y permite:
+
+- Archivos binarios mediante `Blob` o `File`.
+- Campos de texto, números y booleanos.
+- Campos obligatorios y opcionales.
+- Arrays sencillos, serializados mediante entradas repetidas.
+
+Por ejemplo, un campo `file` de tipo `string/binary` se representa
+como `Blob` y se añade al formulario con `FormData.append()`.
+
+**No se establece manualmente la cabecera `Content-Type`** en estas
+peticiones. El navegador debe generar el límite multipart (`boundary`).
+
+Los esquemas multipart con objetos anidados, referencias,
+composiciones complejas o configuraciones `encoding` personalizadas
+que no estén soportadas se rechazan con un error descriptivo.
+
+La obligatoriedad de las propiedades del formulario se conserva
+independientemente de la obligatoriedad del `requestBody` completo.
 
 ### Tipos de respuesta
 
@@ -368,9 +395,22 @@ Se admiten:
 | `application/pdf`                               | `ArrayBuffer`             |
 | `application/octet-stream`                      | `ArrayBuffer`             |
 
+| `*/*` con esquema `string/binary` | `ArrayBuffer` |
 Las respuestas sin contenido generan `Observable<void>`.
 
 Cuando no existe una respuesta de éxito documentada, se mantiene `Observable<any>` como comportamiento de compatibilidad.
+
+### Respuestas binarias con tipo comodín
+
+Desde la versión 1.5.0 también se admiten respuestas declaradas
+como `*/*` cuando el esquema identifica explícitamente un binario
+mediante `type: string` y `format: binary`.
+
+Estas operaciones generan `Observable<ArrayBuffer>` y utilizan
+`responseType: 'arraybuffer'` en Angular HttpClient.
+
+Un tipo `*/*` sin un esquema binario compatible se rechaza para
+evitar interpretar incorrectamente respuestas desconocidas.
 
 ### Media types parametrizados
 
@@ -411,13 +451,13 @@ En ninguno de los dos modos se generan clases especializadas para las respuestas
 
 ## Limitaciones conocidas
 
-La versión 1.4.0 no pretende implementar la especificación OpenAPI completa.
+La versión 1.5.0 no pretende implementar la especificación OpenAPI completa.
 
 Entre las características no soportadas o no implementadas automáticamente se encuentran:
 
 - Documentos YAML y especificaciones Swagger 2.0.
 - Referencias `$ref` externas.
-- Cuerpos `multipart/form-data` y `application/x-www-form-urlencoded`.
+- Cuerpos `application/x-www-form-urlencoded` y estructuras multipart no soportadas, como objetos anidados o configuraciones `encoding` personalizadas.
 - Cuerpos XML y otros formatos no incluidos entre los media types soportados.
 - Selección dinámica de media types por cada llamada.
 - Generación automática de autenticación OAuth2, Bearer, API Key u otros mecanismos a partir de `security` o `securitySchemes`.
@@ -507,6 +547,11 @@ Las pruebas incluyen casos unitarios y de integración, fixtures OpenAPI, prueba
 Adicionalmente, se ha verificado la compatibilidad de los servicios generados mediante `--angular21` utilizando Angular 21 y TypeScript 5.9, así como su compatibilidad con las opciones `--name` y `--preserve-http-errors`.
 
 La comprobación cruzada entre Angular 21 y Angular 22 se realiza de forma independiente de la batería habitual de tests.
+
+La suite incluye pruebas de regresión para generación de formularios
+multipart, respuestas binarias `*/*` y tratamiento de errores de la CLI.
+Los fixtures de compilación comprueban también los métodos generados
+para estos nuevos formatos.
 
 ### Comprobar el paquete npm
 
