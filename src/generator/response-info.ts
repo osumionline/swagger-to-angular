@@ -2,11 +2,11 @@ import selectMediaType from './media-type.js';
 import resolveResponseReference from './response-reference-resolver.js';
 import { mapSwaggerSchemaToTs } from './schema-mapper.js';
 import type {
-  SwaggerOperation,
-  SwaggerResponse,
-  SwaggerResponseInfo,
-  SwaggerResponseOrReference,
-  SwaggerSchema,
+	SwaggerOperation,
+	SwaggerResponse,
+	SwaggerResponseInfo,
+	SwaggerResponseOrReference,
+	SwaggerSchema
 } from './types.js';
 
 /**
@@ -38,99 +38,124 @@ import type {
  * @returns Return type and response media metadata.
  */
 export default function getResponseInfo(
-  operation: SwaggerOperation,
-  responseDefinitions: Record<string, SwaggerResponseOrReference> = {},
+	operation: SwaggerOperation,
+	responseDefinitions: Record<string, SwaggerResponseOrReference> = {}
 ): SwaggerResponseInfo {
-  const responses: Record<string, SwaggerResponseOrReference> =
-    operation.responses ?? {};
+	const responses: Record<string, SwaggerResponseOrReference> =
+		operation.responses ?? {};
 
-  const successCodes: string[] = Object.keys(responses)
-    .filter((statusCode: string): boolean => {
-      return /^2\d{2}$/.test(statusCode);
-    })
-    .sort((left: string, right: string): number => {
-      return Number(left) - Number(right);
-    });
+	const successCodes: string[] = Object.keys(responses)
+		.filter((statusCode: string): boolean => {
+			return /^2\d{2}$/.test(statusCode);
+		})
+		.sort((left: string, right: string): number => {
+			return Number(left) - Number(right);
+		});
 
-  const selectedStatus: string | undefined =
-    successCodes[0] ?? (responses['2XX'] !== undefined ? '2XX' : undefined);
+	const selectedStatus: string | undefined =
+		successCodes[0] ?? (responses['2XX'] !== undefined ? '2XX' : undefined);
 
-  if (selectedStatus === undefined) {
-    return {
-      returnType: 'any',
-      isBinary: false,
-    };
-  }
+	if (selectedStatus === undefined) {
+		return {
+			returnType: 'any',
+			isBinary: false
+		};
+	}
 
-  if (selectedStatus === '204' || selectedStatus === '205') {
-    return {
-      returnType: 'void',
-      isBinary: false,
-    };
-  }
+	if (selectedStatus === '204' || selectedStatus === '205') {
+		return {
+			returnType: 'void',
+			isBinary: false
+		};
+	}
 
-  const selectedResponse: SwaggerResponseOrReference | undefined =
-    responses[selectedStatus];
+	const selectedResponse: SwaggerResponseOrReference | undefined =
+		responses[selectedStatus];
 
-  if (selectedResponse === undefined) {
-    return {
-      returnType: 'any',
-      isBinary: false,
-    };
-  }
+	if (selectedResponse === undefined) {
+		return {
+			returnType: 'any',
+			isBinary: false
+		};
+	}
 
-  const response: SwaggerResponse = resolveResponseReference(
-    selectedResponse,
-    responseDefinitions,
-  );
+	const response: SwaggerResponse = resolveResponseReference(
+		selectedResponse,
+		responseDefinitions
+	);
 
-  const content: Record<string, { schema?: SwaggerSchema }> =
-    response.content ?? {};
+	const content: Record<string, { schema?: SwaggerSchema }> =
+		response.content ?? {};
 
-  const mediaTypes: string[] = Object.keys(content);
+	const mediaTypes: string[] = Object.keys(content);
 
-  if (mediaTypes.length === 0) {
-    return {
-      returnType: 'void',
-      isBinary: false,
-    };
-  }
+	if (mediaTypes.length === 0) {
+		return {
+			returnType: 'void',
+			isBinary: false
+		};
+	}
 
-  const selectedMediaType = selectMediaType(mediaTypes, 'response');
+	const selectedMediaType = selectMediaType(mediaTypes, 'response');
 
-  if (selectedMediaType === undefined) {
-    throw new Error(
-      `Unsupported response media types: ${mediaTypes.join(', ')}.`,
-    );
-  }
+	if (selectedMediaType === undefined) {
+		throw new Error(
+			`Unsupported response media types: ${mediaTypes.join(', ')}.`
+		);
+	}
 
-  let result: SwaggerResponseInfo;
+	/*
+	 * Wildcard response bodies are ambiguous unless the
+	 * schema explicitly declares a binary string.
+	 */
+	if (selectedMediaType.name.split(';', 1)[0]?.trim() === '*/*') {
+		const wildcardSchema: SwaggerSchema | undefined =
+			content[selectedMediaType.name]?.schema;
 
-  if (selectedMediaType.kind === 'json') {
-    const jsonSchema: SwaggerSchema | undefined =
-      content[selectedMediaType.name]?.schema;
+		if (
+			wildcardSchema?.type !== 'string' ||
+			wildcardSchema.format !== 'binary' ||
+			wildcardSchema.$ref !== undefined ||
+			wildcardSchema.nullable === true ||
+			wildcardSchema.oneOf !== undefined ||
+			wildcardSchema.anyOf !== undefined ||
+			wildcardSchema.allOf !== undefined
+		) {
+			throw new Error(
+				'Unsupported wildcard response schema: */* requires string/binary.'
+			);
+		}
+	}
 
-    result = {
-      returnType:
-        jsonSchema === undefined ? 'any' : mapSwaggerSchemaToTs(jsonSchema),
-      isBinary: false,
-    };
-  } else if (selectedMediaType.kind === 'text') {
-    result = {
-      returnType: 'string',
-      isBinary: false,
-      isText: true,
-    };
-  } else {
-    result = {
-      returnType: 'ArrayBuffer',
-      isBinary: true,
-    };
-  }
+	let result: SwaggerResponseInfo;
 
-  if (mediaTypes.length > 1) {
-    result.accept = selectedMediaType.name;
-  }
+	if (selectedMediaType.kind === 'json') {
+		const jsonSchema: SwaggerSchema | undefined =
+			content[selectedMediaType.name]?.schema;
 
-  return result;
+		result = {
+			returnType:
+				jsonSchema === undefined
+					? 'any'
+					: mapSwaggerSchemaToTs(jsonSchema),
+			isBinary: false
+		};
+	} else if (selectedMediaType.kind === 'text') {
+		result = {
+			returnType: 'string',
+			isBinary: false,
+			isText: true
+		};
+	} else {
+		result = {
+			returnType: 'ArrayBuffer',
+			isBinary: true
+		};
+	}
+
+	if (mediaTypes.length > 1) {
+		result.accept = selectedMediaType.name;
+	}
+
+	return result;
 }

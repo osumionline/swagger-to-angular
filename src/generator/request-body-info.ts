@@ -1,9 +1,11 @@
 import selectMediaType from './media-type.js';
+import getMultipartRequestBodyInfo from './multipart-request-body.js';
 import { mapSwaggerSchemaToTs } from './schema-mapper.js';
 import type {
-  SwaggerRequestBody,
-  SwaggerRequestBodyInfo,
-  SwaggerSchema,
+	SwaggerRequestBody,
+	SwaggerRequestBodyInfo,
+	SwaggerRequestMediaType,
+	SwaggerSchema
 } from './types.js';
 
 /**
@@ -34,103 +36,114 @@ import type {
  * @returns Selected payload metadata or undefined without a body.
  */
 export default function getRequestBodyInfo(
-  requestBody: SwaggerRequestBody | undefined,
-  operationId: string,
+	requestBody: SwaggerRequestBody | undefined,
+	operationId: string
 ): SwaggerRequestBodyInfo | undefined {
-  if (requestBody === undefined) {
-    return undefined;
-  }
+	if (requestBody === undefined) {
+		return undefined;
+	}
 
-  const content: Record<string, { schema?: SwaggerSchema }> =
-    requestBody.content ?? {};
+	const content: Record<string, SwaggerRequestMediaType> =
+		requestBody.content ?? {};
 
-  const mediaTypes: string[] = Object.keys(content);
+	const mediaTypes: string[] = Object.keys(content);
 
-  const selectedMediaType = selectMediaType(mediaTypes, 'request');
+	const selectedMediaType = selectMediaType(mediaTypes, 'request');
 
-  if (selectedMediaType === undefined) {
-    const declaredTypes: string =
-      mediaTypes.length > 0 ? mediaTypes.join(', ') : '(none)';
+	if (selectedMediaType === undefined) {
+		const declaredTypes: string =
+			mediaTypes.length > 0 ? mediaTypes.join(', ') : '(none)';
 
-    throw new Error(
-      `Unsupported request body media types for "${operationId}": ` +
-        `${declaredTypes}.`,
-    );
-  }
+		throw new Error(
+			`Unsupported request body media types for "${operationId}": ` +
+				`${declaredTypes}.`
+		);
+	}
 
-  const schema: SwaggerSchema | undefined =
-    content[selectedMediaType.name]?.schema;
+	const schema: SwaggerSchema | undefined =
+		content[selectedMediaType.name]?.schema;
 
-  let payloadType: string;
+	if (selectedMediaType.kind === 'multipart') {
+		return getMultipartRequestBodyInfo(
+			schema,
+			content[selectedMediaType.name]?.encoding,
+			operationId
+		);
+	}
 
-  if (selectedMediaType.kind === 'binary') {
-    if (
-      schema !== undefined &&
-      (schema.type !== 'string' ||
-        schema.format !== 'binary' ||
-        schema.$ref !== undefined ||
-        schema.nullable === true ||
-        schema.oneOf !== undefined ||
-        schema.anyOf !== undefined ||
-        schema.allOf !== undefined)
-    ) {
-      throw new Error(
-        `Unsupported application/octet-stream request body schema for "${operationId}".`,
-      );
-    }
+	let payloadType: string;
 
-    payloadType = 'Blob';
-  } else if (selectedMediaType.kind === 'text') {
-    if (
-      schema !== undefined &&
-      (schema.type !== 'string' ||
-        schema.$ref !== undefined ||
-        schema.nullable === true ||
-        schema.oneOf !== undefined ||
-        schema.anyOf !== undefined ||
-        schema.allOf !== undefined)
-    ) {
-      throw new Error(
-        `Unsupported text/plain request body schema for "${operationId}".`,
-      );
-    }
+	if (selectedMediaType.kind === 'binary') {
+		if (
+			schema !== undefined &&
+			(schema.type !== 'string' ||
+				schema.format !== 'binary' ||
+				schema.$ref !== undefined ||
+				schema.nullable === true ||
+				schema.oneOf !== undefined ||
+				schema.anyOf !== undefined ||
+				schema.allOf !== undefined)
+		) {
+			throw new Error(
+				`Unsupported application/octet-stream request body schema for "${operationId}".`
+			);
+		}
 
-    payloadType =
-      schema === undefined ? 'string' : mapSwaggerSchemaToTs(schema);
-  } else {
-    payloadType =
-      schema === undefined ? 'unknown' : mapSwaggerSchemaToTs(schema);
-  }
+		payloadType = 'Blob';
+	} else if (selectedMediaType.kind === 'text') {
+		if (
+			schema !== undefined &&
+			(schema.type !== 'string' ||
+				schema.$ref !== undefined ||
+				schema.nullable === true ||
+				schema.oneOf !== undefined ||
+				schema.anyOf !== undefined ||
+				schema.allOf !== undefined)
+		) {
+			throw new Error(
+				`Unsupported text/plain request body schema for "${operationId}".`
+			);
+		}
 
-  const needsExplicitJsonSerialization: boolean =
-    selectedMediaType.kind === 'json' &&
-    (schema?.type === undefined ||
-      schema?.type === 'string' ||
-      schema?.nullable === true ||
-      schema?.oneOf !== undefined ||
-      schema?.anyOf !== undefined ||
-      schema?.allOf !== undefined ||
-      (schema?.enum?.some((value: unknown): boolean => {
-        return typeof value === 'string' || value === null;
-      }) ??
-        false));
+		payloadType =
+			schema === undefined ? 'string' : mapSwaggerSchemaToTs(schema);
+	} else {
+		payloadType =
+			schema === undefined ? 'unknown' : mapSwaggerSchemaToTs(schema);
+	}
 
-  if (needsExplicitJsonSerialization) {
-    return {
-      payloadType,
-      contentType: selectedMediaType.name,
-      serializeAsJson: true,
-    };
-  }
+	const needsExplicitJsonSerialization: boolean =
+		selectedMediaType.kind === 'json' &&
+		(schema?.type === undefined ||
+			schema?.type === 'string' ||
+			schema?.nullable === true ||
+			schema?.oneOf !== undefined ||
+			schema?.anyOf !== undefined ||
+			schema?.allOf !== undefined ||
+			(schema?.enum?.some((value: unknown): boolean => {
+				return typeof value === 'string' || value === null;
+			}) ??
+				false));
 
-  if (selectedMediaType.name !== 'application/json' || mediaTypes.length > 1) {
-    return {
-      payloadType,
-      contentType: selectedMediaType.name,
-    };
-  }
+	if (needsExplicitJsonSerialization) {
+		return {
+			payloadType,
+			contentType: selectedMediaType.name,
+			serializeAsJson: true
+		};
+	}
 
-  return {
-    payloadType,
-  };
+	if (
+		selectedMediaType.name !== 'application/json' ||
+		mediaTypes.length > 1
+	) {
+		return {
+			payloadType,
+			contentType: selectedMediaType.name
+		};
+	}
+
+	return {
+		payloadType
+	};
 }
